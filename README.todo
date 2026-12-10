@@ -1,0 +1,4 @@
+# TODO
+
+- 發佈到 npm registry (目前以 github: 安裝)
+- 補 TypeScript 型別宣告 (.d.ts)

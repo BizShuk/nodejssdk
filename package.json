@@ -1,0 +1,19 @@
+{
+  "name": "@bizshuk/nodejssdk",
+  "version": "0.1.0",
+  "description": "Shared Node.js SDK for the platform workspace (layered config, vault)",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:bizshuk/nodejssdk",
+  "engines": { "node": ">=20" },
+  "exports": {
+    "./config": "./src/config/index.js"
+  },
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "yaml": "^2.6.0"
+  }
+}
