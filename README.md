@@ -5,7 +5,7 @@
 ## 安裝
 
 ```bash
-npm install github:bizshuk/nodejssdk
+pnpm add github:bizshuk/nodejssdk
 ```
 
 ## 使用
@@ -31,5 +31,5 @@ config.getAppDataDir();         // ~/.config/myapp/data
 ## 開發
 
 ```bash
-npm install && npm test
+pnpm run run:setup && pnpm test
 ```

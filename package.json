@@ -5,15 +5,21 @@
   "type": "module",
   "license": "MIT",
   "repository": "github:bizshuk/nodejssdk",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "exports": {
     "./config": "./src/config/index.js"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
+    "run:setup": "./scripts/run.sh",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "yaml": "^2.6.0"
-  }
+  },
+  "packageManager": "pnpm@12.4.1"
 }
