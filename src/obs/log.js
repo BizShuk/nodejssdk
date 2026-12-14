@@ -14,6 +14,8 @@ let out = (line) => process.stdout.write(`${line}\n`);
 let loki = null; // { url, service, buffer, timer, failing }
 let savedConsole = null;
 const CONSOLE_LEVELS = { debug: 'DEBUG', log: 'INFO', info: 'INFO', warn: 'WARN', error: 'ERROR' };
+// Node prints process warnings ("(node:1) [DEP0169] DeprecationWarning: ...") through console.error.
+const NODE_WARNING = /^\(node:\d+\) (?:\[\w+\] )?\w*Warning:/;
 
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
@@ -27,7 +29,8 @@ function captureConsole() {
     savedConsole[method] = console[method];
     console[method] = (...args) => {
       const attrs = args.length > 1 && isPlainObject(args.at(-1)) ? args.pop() : {};
-      emit(level, format(...args), attrs);
+      const msg = format(...args);
+      emit(level === 'ERROR' && NODE_WARNING.test(msg) ? 'WARN' : level, msg, attrs);
     };
   }
 }

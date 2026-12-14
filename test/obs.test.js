@@ -57,6 +57,16 @@ test('calls before start are no-ops', async () => {
   assert.equal(JSON.parse(lines[0]).msg, 'hello');
 });
 
+test('Node process warnings printed via console.error are logged as WARN', async () => {
+  const lines = [];
+  obs.setOutput((l) => lines.push(l));
+  obs.start({ OTEL_SDK_DISABLED: 'true' });
+  console.error('(node:1) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized');
+  console.error('real failure');
+  await obs.shutdown();
+  assert.deepEqual(lines.map((l) => JSON.parse(l).level), ['WARN', 'ERROR']);
+});
+
 test('recordTask rejects an unknown status', () => {
   assert.throws(() => obs.recordTask('fetch', 'ok', 1), /status must be one of/);
 });

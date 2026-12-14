@@ -107,7 +107,7 @@ obs.meter().createCounter('orders_created_total').add(1); // business metric
 await obs.shutdown();                                     // 結束前 flush, 並還原 console
 ```
 
-- `console` 接管: `debug` -> DEBUG, `log`/`info` -> INFO, `warn` -> WARN, `error` -> ERROR. 參數經 `util.format` 成為 `msg`, 最後一個 plain object 當 attrs.
+- `console` 接管: `debug` -> DEBUG, `log`/`info` -> INFO, `warn` -> WARN, `error` -> ERROR (Node 的 `(node:N) ...Warning:` 例外, 記為 WARN). 參數經 `util.format` 成為 `msg`, 最後一個 plain object 當 attrs.
 - `obs.log.<level>(msg, attrs)` 與 `console.*` 輸出同一格式, 擇一即可; 新程式碼優先 `obs.log`, attrs 較明確.
 - `start()` 之前的呼叫都是 no-op.
 
