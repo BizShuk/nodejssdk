@@ -122,7 +122,18 @@ export function getAppConfigDir() {
 }
 
 export const getAppLogsDir = () => path.join(getAppConfigDir(), 'logs');
+/** Persistent state (default.db, *.jsonl, state json). */
 export const getAppDataDir = () => path.join(getAppConfigDir(), 'data');
+/** Credentials that are not config sources (keys, OAuth tokens, cookies). */
+export const getAppSecretsDir = () => path.join(getAppConfigDir(), 'secrets');
+/** Images and other static media. */
+export const getAppAssetsDir = () => path.join(getAppConfigDir(), 'assets');
+/** Runtime files (lock, socket, pid), meaningless once the process exits. */
+export const getAppRunDir = () => path.join(getAppConfigDir(), 'run');
+/** Scratch space; may be deleted at any time. */
+export const getAppTmpDir = () => path.join(getAppConfigDir(), 'tmp');
+/** <file>.<YYYYMMDD-HHMMSS> backups, never kept in the config root. */
+export const getAppBackupDir = () => path.join(getAppConfigDir(), 'backup');
 
 export function searchPaths() {
   const dir = getAppConfigDir();

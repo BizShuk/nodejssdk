@@ -71,6 +71,12 @@ test('app dir search and local override', async () => {
 test('forced config dir', async () => {
   await config.init({ appName: 'myapp', configDir: path.join(tmp, 'forced') });
   assert.equal(config.getAppConfigDir(), path.join(tmp, 'forced'));
+  const forced = path.join(tmp, 'forced');
+  for (const [name, fn] of Object.entries({
+    logs: config.getAppLogsDir, data: config.getAppDataDir, secrets: config.getAppSecretsDir,
+    assets: config.getAppAssetsDir, run: config.getAppRunDir, tmp: config.getAppTmpDir,
+    backup: config.getAppBackupDir,
+  })) assert.equal(fn(), path.join(forced, name));
   assert.equal(config.getAppName(), 'myapp');
   await config.init({ appName: 'myapp' });
   assert.equal(config.getConfigDir(), '');
