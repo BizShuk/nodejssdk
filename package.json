@@ -1,7 +1,7 @@
 {
   "name": "@bizshuk/nodejssdk",
   "version": "0.0.0",
-  "description": "Shared Node.js SDK for the platform workspace (layered config, vault)",
+  "description": "Shared Node.js SDK for the platform workspace (layered config, vault, observability)",
   "type": "module",
   "license": "MIT",
   "repository": "github:bizshuk/nodejssdk",
@@ -9,7 +9,8 @@
     "node": ">=20"
   },
   "exports": {
-    "./config": "./src/config/index.js"
+    "./config": "./src/config/index.js",
+    "./obs": "./src/obs/index.js"
   },
   "files": [
     "src"
@@ -19,6 +20,13 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.1.2",
+    "@opentelemetry/exporter-metrics-otlp-proto": "^0.302.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "^0.302.0",
+    "@opentelemetry/resources": "^3.1.2",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "yaml": "^2.6.0"
   },
   "packageManager": "pnpm@12.4.1"

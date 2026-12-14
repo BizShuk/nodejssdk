@@ -1,14 +1,16 @@
 ---
 name: nodejssdk
 description: >
-    Use when a Node.js service in this workspace reads configuration or app
-    directories through `@bizshuk/nodejssdk` — installing it pinned to a git
+    Use when a Node.js service in this workspace reads configuration, app
+    directories or metrics / traces / logs through `@bizshuk/nodejssdk` — installing it pinned to a git
     tag, calling `config.init`, reading keys (getString / getInt / getBool),
     layering settings.json / config.yaml / .env / .env.vault, resolving
     ~/.config/<app>/{data,logs,secrets,assets,run,tmp,backup}, hot reload,
     or opening a gosdk `.env.vault`. Triggers on: "nodejssdk",
     "@bizshuk/nodejssdk", "config.init", "node 讀設定", "node config",
-    "getAppDataDir", ".env.vault in node", "升級 nodejssdk".
+    "getAppDataDir", ".env.vault in node", "升級 nodejssdk",
+    "obs.start", "recordHTTP", "obs.log", "node metrics", "node tracing",
+    "送 loki", "接 VictoriaMetrics", "觀測性".
 ---
 
 # nodejssdk
@@ -86,6 +88,41 @@ const id = config.registerReloadCallback(() => rebuildClients());
 `.env.vault` 在 `init` 時自動解開, 解鎖靠 `VAULT_PASSWORD`, 或 `VAULT_TOKEN` + device key (`~/.config/gosdk/vault-device.key`, 可用 `VAULT_DEVICE_KEY_FILE` 改). 本 SDK 只讀: 建立 vault, 加 key, 發 token 都用 gosdk 的 `config vault` 子命令.
 
 需要自己解檔時用 `config.vault.openVault(data, password)` / `config.vault.openWithToken(data, deviceKey, token)`; 錯誤型別 `WrongPassword`, `BadToken`, `TokenExpired`, `BadFormat`.
+
+## 觀測性 (obs)
+
+`@bizshuk/nodejssdk/obs`: metrics 送 VictoriaMetrics, traces 送 Tempo, logs 送 Loki. 全是 plain function call, 不用 decorator 或 auto-instrumentation. metric 名稱照 inf-grafana `metric-naming.md`.
+
+```js
+import * as obs from '@bizshuk/nodejssdk/obs';
+
+obs.start();                                              // 程式入口最先呼叫; 心跳 service_build_info 自動送
+obs.recordHTTP('GET', '/users/:id', 200, 0.012);          // route 用 template; 404 記 'unmatched'
+obs.registerTask('fetch', 300);                           // 常駐 process 的 task, 啟動時宣告
+obs.recordTask('fetch', 'success', 1.5);                  // success / failure / timeout / skipped
+await obs.span('user.load', async () => repo.load(id));   // 錯誤記在 span 並重新拋出
+obs.log.info('user loaded', { user_id: id });             // stdout JSON + Loki, 自動帶 trace_id
+console.warn('cache miss %s', key, { user_id: id });      // start() 後 console.* 同樣進 Loki
+obs.meter().createCounter('orders_created_total').add(1); // business metric
+await obs.shutdown();                                     // 結束前 flush, 並還原 console
+```
+
+- `console` 接管: `debug` -> DEBUG, `log`/`info` -> INFO, `warn` -> WARN, `error` -> ERROR. 參數經 `util.format` 成為 `msg`, 最後一個 plain object 當 attrs.
+- `obs.log.<level>(msg, attrs)` 與 `console.*` 輸出同一格式, 擇一即可; 新程式碼優先 `obs.log`, attrs 較明確.
+- `start()` 之前的呼叫都是 no-op.
+
+| 環境變數 | 預設 | 用途 |
+| --- | --- | --- |
+| `OTEL_RESOURCE_ATTRIBUTES` | | `service=<compose service 名>`; 沒設會落在 `service="unknown"` |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | `https://victoriametrics.local:8428/opentelemetry/v1/metrics` | 空字串關閉 |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `https://tempo.local:4318/v1/traces` | 空字串關閉 |
+| `LOKI_PUSH_URL` | `https://loki.local:3100/loki/api/v1/push` | 空字串關閉 |
+| `OTEL_SDK_DISABLED` | | `true` 全關 (單元測試用) |
+| `BUILD_VERSION` / `BUILD_COMMIT` | `dev` / `unknown` | 心跳 label |
+| `LOG_LEVEL` | `INFO` | |
+| `NODE_EXTRA_CA_CERTS` | | `.local` 是 inf 內部 CA: 容器 `/etc/inf-ca/ca.crt`, 開發機 `inf/config/ca/ca.crt` |
+
+送不出去時 OTel 預設靜默; 排查加 `diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN)`.
 
 ## 測試
 
