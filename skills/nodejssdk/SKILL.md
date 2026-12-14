@@ -1,0 +1,92 @@
+---
+name: nodejssdk
+description: >
+    Use when a Node.js service in this workspace reads configuration or app
+    directories through `@bizshuk/nodejssdk` — installing it pinned to a git
+    tag, calling `config.init`, reading keys (getString / getInt / getBool),
+    layering settings.json / config.yaml / .env / .env.vault, resolving
+    ~/.config/<app>/{data,logs,secrets,assets,run,tmp,backup}, hot reload,
+    or opening a gosdk `.env.vault`. Triggers on: "nodejssdk",
+    "@bizshuk/nodejssdk", "config.init", "node 讀設定", "node config",
+    "getAppDataDir", ".env.vault in node", "升級 nodejssdk".
+---
+
+# nodejssdk
+
+`@bizshuk/nodejssdk/config` 是 gosdk/config 的 Node 版: 同樣的檔名, 優先權, env 命名與 vault 格式, 讓 Node 服務和 Go 服務讀同一組設定檔. ESM only.
+
+## 安裝 (一律鎖 git tag)
+
+通用規則 (工具選擇, 版本來源, 稽核) 見 inf 的 `inf-spec` skill `references/dependency.md`; 這裡只列本套件的寫法.
+
+版本只由 git tag 決定 (`package.json` 的 `version` 固定 `0.0.0`, 不代表版本). 推 master 會自動打下一個 `vX.Y.Z`.
+
+```bash
+git ls-remote --tags https://github.com/bizshuk/nodejssdk   # 看有哪些版本
+pnpm add github:bizshuk/nodejssdk#v0.0.1                   # 鎖定單一 tag
+pnpm add 'github:bizshuk/nodejssdk#semver:^0.0.1'          # 或給範圍
+```
+
+不要寫成不帶 `#tag` 的 `github:bizshuk/nodejssdk`: 那等於追 master, lockfile 一更新行為就變.
+
+## 啟動時載入一次
+
+```js
+import * as config from '@bizshuk/nodejssdk/config';
+
+await config.init({
+  appName: 'myapp',                              // 加入 ~/.config/myapp 為搜尋目錄
+  defaultValue: { server: { port: 8080 } },      // JSON 字串或物件, 最低層
+  // configDir: '~/somewhere',                   // 強制指定目錄, 蓋過 appName 推導
+  // watch: true,                                // 檔案變動自動 reload
+});
+
+config.getInt('server.port');
+config.getString('db_dsn');
+config.isProduction();                           // PROFILE=production|prod
+```
+
+讀不到值 (空字串 / undefined) 先查: 有沒有呼叫 `init`, `appName` 是否正確, 檔案是否在搜尋目錄. 用 `config.sources()` 看每個檔名實際載入的路徑.
+
+## 優先權 (低到高)
+
+`defaultValue` < OS env < `config.yaml` < `config.local.yaml` < `settings.json` < `settings.local.json` < `.env` < `.env.vault` < `.env.local.vault` < `.env.local` < `config.set()`
+
+- 設定檔勝過 OS env: 要用 env 覆寫, 檔案裡就不能有同一個 key.
+- 搜尋目錄 `.`, `./conf`, `~/.config/<appName>`; 每個檔名取第一個找到的目錄.
+- Key 不分大小寫, 巢狀用 `.`; 對應 env 名稱 = `config.envName(key)` (大寫, `.` 換 `_`).
+- 新服務一律用扁平大寫 key (`DB_DSN`, `SERVER_ADDR`), 避免巢狀 key 在沒有設定檔時接不到 env.
+
+## App 目錄
+
+全部掛在 `config.getAppConfigDir()` (`~/.config/<app>` 或 `configDir`) 底下, 與 gosdk 相同配置:
+
+| 函式 | 目錄 | 放什麼 |
+| --- | --- | --- |
+| `getAppDataDir()` | `data/` | 持久狀態: `default.db`, `*.jsonl`, state json |
+| `getAppLogsDir()` | `logs/` | log 檔 |
+| `getAppSecretsDir()` | `secrets/` | 不是設定來源的憑證: key, OAuth token, cookie |
+| `getAppAssetsDir()` | `assets/` | 圖片等靜態媒體 |
+| `getAppRunDir()` | `run/` | lock, socket, pid, 程序結束即無意義 |
+| `getAppTmpDir()` | `tmp/` | 暫存, 隨時可能被刪, 用前自行 `mkdir -p` |
+| `getAppBackupDir()` | `backup/` | `<file>.<YYYYMMDD-HHMMSS>` 備份, 不留在設定根目錄 |
+
+函式只回傳路徑, 不建立目錄: 寫入前 `fs.mkdirSync(dir, { recursive: true })`. 設定檔本身 (`settings.json`, `.env`, ...) 放在根目錄.
+
+## Hot reload
+
+```js
+await config.init({ appName: 'myapp', watch: true });
+const id = config.registerReloadCallback(() => rebuildClients());
+// config.unregisterReloadCallback(id); config.stopWatch();
+```
+
+## Vault
+
+`.env.vault` 在 `init` 時自動解開, 解鎖靠 `VAULT_PASSWORD`, 或 `VAULT_TOKEN` + device key (`~/.config/gosdk/vault-device.key`, 可用 `VAULT_DEVICE_KEY_FILE` 改). 本 SDK 只讀: 建立 vault, 加 key, 發 token 都用 gosdk 的 `config vault` 子命令.
+
+需要自己解檔時用 `config.vault.openVault(data, password)` / `config.vault.openWithToken(data, deviceKey, token)`; 錯誤型別 `WrongPassword`, `BadToken`, `TokenExpired`, `BadFormat`.
+
+## 測試
+
+測試間用 `config.resetForTests()` 清空狀態, 並把 `XDG_CONFIG_HOME` 指到暫存目錄, 避免讀到本機真實設定.
