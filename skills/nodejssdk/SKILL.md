@@ -6,8 +6,10 @@ description: >
     tag, calling `config.init`, reading keys (getString / getInt / getBool),
     layering settings.json / config.yaml / .env / .env.vault, resolving
     ~/.config/<app>/{data,logs,secrets,assets,run,tmp,backup}, hot reload,
-    or opening a gosdk `.env.vault`. Triggers on: "nodejssdk",
+    opening a gosdk `.env.vault`, or giving the service a `config`
+    subcommand (show / update / default seeding). Triggers on: "nodejssdk",
     "@bizshuk/nodejssdk", "config.init", "node 讀設定", "node config",
+    "nodejssdk config 子命令", "runConfig", "registerDefault",
     "getAppDataDir", ".env.vault in node", "升級 nodejssdk",
     "obs.start", "recordHTTP", "obs.log", "node metrics", "node tracing",
     "送 loki", "接 VictoriaMetrics", "觀測性".
@@ -25,7 +27,7 @@ description: >
 
 ```bash
 git ls-remote --tags https://github.com/bizshuk/nodejssdk   # 看有哪些版本
-pnpm add github:bizshuk/nodejssdk#v0.0.1                   # 鎖定單一 tag
+pnpm add github:bizshuk/nodejssdk#v0.0.4                   # 鎖定單一 tag
 pnpm add 'github:bizshuk/nodejssdk#semver:^0.0.1'          # 或給範圍
 ```
 
@@ -58,6 +60,7 @@ config.isProduction();                           // PROFILE=production|prod
 - 搜尋目錄 `.`, `./conf`, `~/.config/<appName>`; 每個檔名取第一個找到的目錄.
 - Key 不分大小寫, 巢狀用 `.`; 對應 env 名稱 = `config.envName(key)` (大寫, `.` 換 `_`).
 - 新服務一律用扁平大寫 key (`DB_DSN`, `SERVER_ADDR`), 避免巢狀 key 在沒有設定檔時接不到 env.
+- `settings.json` 接受 JSONC (`//`, `/* */` 註解, 結尾逗號), 與 gosdk 相同.
 
 ## App 目錄
 
@@ -83,9 +86,38 @@ const id = config.registerReloadCallback(() => rebuildClients());
 // config.unregisterReloadCallback(id); config.stopWatch();
 ```
 
+## config 子命令 (服務 CLI)
+
+服務自行掛載, 沒註冊就不存在, 不影響原有指令. 掛上後 build 結果直接跑 `<svc> config` (`package.json` 的 `bin` 指向 entry point).
+
+```js
+import fs from 'node:fs';
+import * as config from '@bizshuk/nodejssdk/config';
+import { registerDefault, runConfig } from '@bizshuk/nodejssdk/config/cli';
+
+registerDefault('settings.json', fs.readFileSync(new URL('../config/example/settings.example.json', import.meta.url)));
+await config.init({ appName: 'mysvc' });                       // 先 init, 寫入目標才會落在 ~/.config/mysvc
+if (process.argv[2] === 'config') process.exit(await runConfig(process.argv.slice(3)));
+```
+
+| 指令 | 作用 |
+| --- | --- |
+| `config [--source]` | 合併後每個 key 的值與來源 (檔案 / `env X` / `default`); `--source` 加列被蓋掉的值 |
+| `config --files` | 每個檔名實際解析到的路徑 |
+| `config --update a.b=1 --delete c` | 寫 `~/.config/<app>/settings.local.json`; 值能 parse 成 JSON 就保留型別 |
+| `config --append tags=x --remove-from tags=y` | 陣列加入 / 移除單一字串元素; `.env` 拒絕 |
+| `--file <name>` / `--local` | 改寫 `config.yaml`, `config.local.yaml`, `settings.json`, `.env`, `.env.local` 等; `--local` 改寫工作目錄 |
+| `config default [--file F] [--force] [--dry-run] [--local]` | 建立預設檔, 已存在只補缺的 key; 改寫前備份 `<file>.bak`, 最多 5 份 |
+
+- 同一次指令任一項失敗 (例如 `a` 是數字卻寫 `a.b`) 整份檔案不寫.
+- 寫完若更高優先的檔仍設了同 key, 輸出 `warning ... still overridden by`.
+- `registerDefault` 重複註冊同一檔會報錯; 刻意覆蓋用 `setDefault`.
+- 沒 `appName` 時 `config default` 拒絕執行, 除非 `--local`.
+- vault 檔不可寫, 用 gosdk `config vault`.
+
 ## Vault
 
-`.env.vault` 在 `init` 時自動解開, 解鎖靠 `VAULT_PASSWORD`, 或 `VAULT_TOKEN` + device key (`~/.config/gosdk/vault-device.key`, 可用 `VAULT_DEVICE_KEY_FILE` 改). 本 SDK 只讀: 建立 vault, 加 key, 發 token 都用 gosdk 的 `config vault` 子命令.
+`.env.vault` 在 `init` 時自動解開, 解鎖靠 `VAULT_PASSWORD`, 或 `VAULT_TOKEN` + device key (`~/.config/gosdk/vault-device.key`, 可用 `VAULT_DEVICE_KEY_FILE` 改). 本 SDK 只讀: 建立 vault, 加 key, 發 token 都用 gosdk 的 `config vault` 子命令 (本 SDK 的 `config` 子命令也不寫 vault).
 
 需要自己解檔時用 `config.vault.openVault(data, password)` / `config.vault.openWithToken(data, deviceKey, token)`; 錯誤型別 `WrongPassword`, `BadToken`, `TokenExpired`, `BadFormat`.
 
