@@ -10,6 +10,7 @@
   },
   "exports": {
     "./config": "./src/config/index.js",
+    "./config/cli": "./src/config/cli.js",
     "./obs": "./src/obs/index.js"
   },
   "files": [

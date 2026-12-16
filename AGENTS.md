@@ -8,6 +8,7 @@
 src/config/
 ├── index.js     # 對外 export (subpath @bizshuk/nodejssdk/config)
 ├── config.js    # 分層載入, get/set, 目錄, sources, profile
+├── cli.js       # config 子命令 (subpath @bizshuk/nodejssdk/config/cli), 服務明確呼叫才執行
 ├── formats.js   # dotenv / JSON / YAML 的 parse 與 write
 ├── vault.js     # .env.vault (ENV-VAULT-2) 解密: 密碼與 device token
 └── watcher.js   # mtime polling 重新載入 + callback

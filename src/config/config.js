@@ -184,21 +184,25 @@ const PARSERS = {
   vault: loadVault,
 };
 
-/** Merge every config file found in the search path by precedence. */
-export function fileSettings() {
-  const merged = {};
+/** Every config file found and parsed, lowest precedence first: {layer, name, path, data}. */
+export function fileLayers() {
+  const out = [];
   for (const src of sources()) {
     if (!src.path) continue;
-    let data;
     try {
-      data = PARSERS[src.layer](src.path);
+      out.push({ ...src, data: lowerKeys(PARSERS[src.layer](src.path) ?? {}) });
     } catch (err) {
       // one bad file must not stop the others
       logger.warn('failed to read config file', { file: src.name, path: src.path, layer: src.layer, err: String(err) });
-      continue;
     }
-    deepMerge(merged, lowerKeys(data ?? {}));
   }
+  return out;
+}
+
+/** Merge every config file found in the search path by precedence. */
+export function fileSettings() {
+  const merged = {};
+  for (const l of fileLayers()) deepMerge(merged, l.data);
   return merged;
 }
 

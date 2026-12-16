@@ -31,6 +31,23 @@ config.getAppDataDir();         // ~/.config/myapp/data
 - `init({ watch: true })` 會在設定檔變動時重新載入並呼叫 `registerReloadCallback` 註冊的 callback.
 - `isProduction()`: `PROFILE` 為 `production` 或 `prod` 才為真.
 
+## config 子命令
+
+服務自行掛載, 不註冊就不存在. build 後以 `<svc> config` 執行 (`bin` 指向 entry point).
+
+```js
+import { registerDefault, runConfig } from '@bizshuk/nodejssdk/config/cli';
+registerDefault('settings.json', fs.readFileSync(new URL('../config/example/settings.example.json', import.meta.url)));
+await config.init({ appName: 'mysvc' });
+if (process.argv[2] === 'config') process.exit(await runConfig(process.argv.slice(3)));
+```
+
+- `config [--source]` 合併後的值與來源檔; `--files` 搜尋路徑
+- `config --update a.b=1 --delete c --append tags=x --remove-from tags=y [--file settings.json] [--local]` 預設寫 `~/.config/<app>/settings.local.json`; 任一項失敗整份不寫, 路徑被非 object 擋住即拒絕
+- `settings.json` 接受 JSONC (`//`, `/* */` 註解與結尾逗號); 經 `config` 改寫後註解不保留
+- `config default [--file F] [--force] [--dry-run] [--local]` 建立或補齊預設檔, 改寫前備份 `<file>.bak` (最多 5 份); `registerDefault` 重複註冊同一檔會報錯, 要覆蓋用 `setDefault`
+- vault 檔不可寫, 用 gosdk `config vault`
+
 ## 觀測性 (obs)
 
 ```js

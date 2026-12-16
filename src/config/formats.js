@@ -35,8 +35,49 @@ export function writeEnv(path, m) {
   writePrivate(path, body);
 }
 
+// Copy s, calling visit(i) outside string literals; visit returns the index
+// of the last character it consumed, or -1 to copy s[i] as is.
+function scan(s, visit) {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '"') {
+      const start = i;
+      for (i++; i < s.length && s[i] !== '"'; i++) if (s[i] === '\\') i++;
+      out += s.slice(start, i + 1);
+      continue;
+    }
+    const end = visit(i);
+    if (end === -1) out += s[i];
+    else i = end;
+  }
+  return out;
+}
+
+/**
+ * Strip JSONC down to JSON: // and /* *\/ comments and trailing commas go,
+ * string contents stay untouched. Mirrors gosdk encode.ToJSON.
+ */
+export function toJSON(data) {
+  const s = String(data);
+  const noComments = scan(s, (i) => {
+    if (s[i] !== '/') return -1;
+    if (s[i + 1] === '/') {
+      const nl = s.indexOf('\n', i);
+      return nl === -1 ? s.length : nl - 1;
+    }
+    if (s[i + 1] === '*') {
+      const end = s.indexOf('*/', i + 2);
+      return end === -1 ? s.length : end + 1;
+    }
+    return -1;
+  });
+  return scan(noComments, (i) => (noComments[i] === ',' && /^\s*[}\]]/.test(noComments.slice(i + 1)) ? i : -1));
+}
+
+/** Decode a settings document; JSONC (comments, trailing commas) accepted. */
 export function parseJSON(data) {
-  return String(data).trim() ? JSON.parse(data) : {};
+  const json = toJSON(data);
+  return json.trim() ? JSON.parse(json) : {};
 }
 
 export function writeJSON(path, m) {
