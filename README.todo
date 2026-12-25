@@ -1,5 +1,10 @@
 # TODO
 
-- 發佈到 npm registry (目前以 github: 安裝)
-- 補 TypeScript 型別宣告 (.d.ts)
-- obs: 一次性 task (pm2 cron 每次新 process) 改送 `task_run_seconds` gauge, 依 inf spec 2026-12-01-sre-telemetry-injection
+## 觀測性 (Observability)
+
+- [ ] [P1] [feature] obs: 一次性 task (pm2 cron 每次新 process) 改送 `task_run_seconds` gauge, 依 inf spec 2026-12-01-sre-telemetry-injection
+
+## Architecture
+
+- [ ] [P2] [chore] 補 TypeScript 型別宣告 (`.d.ts`)
+- [ ] [P3] [chore] 發佈到 npm registry (目前以 `github:` 安裝)
